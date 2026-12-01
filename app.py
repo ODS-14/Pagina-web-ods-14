@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, send_from_directory
+from flask import Flask, render_template, request, redirect, url_for, session, flash
 import sqlite3
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -190,7 +190,7 @@ def reporte():
 
         return redirect(url_for("reporte", enviado="1"))
 
-    return send_from_directory(app.root_path, "reporte.html")
+    return render_template("reporte.html")
 
 
 # EJECUTAR APLICACIÓN
