@@ -13,6 +13,29 @@
         <nav class="navbar navbar-dark bg-dark">
             <div class="container-fluid">
                 <a class="navbar-brand" href="{{ url_for('home') }}">ODS 14</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarHome"
+                    aria-controls="navbarHome" aria-expanded="false" aria-label="Alternar navegación">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarHome">
+                    <ul class="navbar-nav me-auto ms-lg-3">
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('pagina_inicio') }}">Inicio</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('pagina_efectos') }}">Efectos</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('pagina_reciclaje') }}">Reciclaje</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('pagina_creditos') }}">Créditos</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('reporte') }}">Reportar</a>
+                        </li>
+                    </ul>
+                </div>
                 <div class="d-flex align-items-center gap-3">
                     <span class="text-white">
                         Hola, {{ usuario }}
@@ -39,9 +62,14 @@
                 Gracias por interesarte en el cuidado de los océanos,
                 los mares y la vida submarina.
             </p>
-            <a href="{{ url_for('logout') }}" class="btn btn-primary mt-3">
-                Cerrar sesión
-            </a>
+            <div class="acciones-bienvenida mt-4">
+                <a href="{{ url_for('pagina_inicio') }}" class="btn btn-primary">
+                    Entrar al sitio
+                </a>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline-primary">
+                    Cerrar sesión
+                </a>
+            </div>
         </div>
     </main>
 
