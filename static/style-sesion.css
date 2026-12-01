@@ -58,6 +58,13 @@ body {
     text-align: center;
 }
 
+.acciones-bienvenida {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
 /* ICONO */
 .icono-mar {
     background-color: #d9f3ff;
