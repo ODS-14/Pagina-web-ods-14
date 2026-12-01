@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask import Flask, render_template, request, redirect, url_for, session, flash, send_from_directory
 import sqlite3
 from werkzeug.security import generate_password_hash, check_password_hash
 
@@ -8,6 +8,8 @@ app.secret_key = "clave_secreta_ods14_2026"
 
 # Nombre de la base de datos
 DATABASE = "usuarios.db"
+UBICACIONES_REPORTE = ["Playa", "Costa", "Río o arroyo", "Mar abierto", "Otro"]
+RESIDUOS_REPORTE = ["Botellas", "Bolsas", "Redes de pesca", "Envases", "Otro"]
 
 
 # CONEXIÓN CON LA BASE DE DATOS
@@ -25,6 +27,16 @@ def crear_tabla():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             usuario TEXT UNIQUE NOT NULL,
             password TEXT NOT NULL
+        )
+    """)
+    conexion.execute("""
+        CREATE TABLE IF NOT EXISTS reportes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ubicacion TEXT NOT NULL,
+            residuo TEXT NOT NULL,
+            gravedad INTEGER NOT NULL,
+            descripcion TEXT NOT NULL,
+            fecha DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
     conexion.commit()
@@ -144,6 +156,41 @@ def pagina_reciclaje():
 @app.route("/creditos.html")
 def pagina_creditos():
     return render_template("creditos.html")
+
+
+@app.route("/reporte.html", methods=["GET", "POST"])
+def reporte():
+    if request.method == "POST":
+        ubicacion = request.form.get("ubicacion", "")
+        residuo = request.form.get("residuo", "")
+        gravedad = request.form.get("gravedad", "")
+        descripcion = request.form.get("descripcion", "").strip()
+
+        if ubicacion not in UBICACIONES_REPORTE:
+            return redirect(url_for("reporte", error="ubicacion"))
+        elif residuo not in RESIDUOS_REPORTE:
+            return redirect(url_for("reporte", error="residuo"))
+        elif gravedad not in {"1", "2", "3", "4", "5"}:
+            return redirect(url_for("reporte", error="gravedad"))
+        elif not descripcion or len(descripcion) > 2000:
+            return redirect(url_for("reporte", error="descripcion"))
+
+        crear_tabla()
+        conexion = conectar()
+        try:
+            conexion.execute(
+                """INSERT INTO reportes
+                (ubicacion, residuo, gravedad, descripcion)
+                VALUES (?, ?, ?, ?)""",
+                (ubicacion, residuo, int(gravedad), descripcion)
+            )
+            conexion.commit()
+        finally:
+            conexion.close()
+
+        return redirect(url_for("reporte", enviado="1"))
+
+    return send_from_directory(app.root_path, "reporte.html")
 
 
 # EJECUTAR APLICACIÓN
