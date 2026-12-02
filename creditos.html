@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 
 <head>
     <meta charset="UTF-8">
@@ -22,7 +22,7 @@
     <div class="navbar-fija">
         <nav class="navbar navbar-dark bg-dark">
             <div class="container-fluid">
-                <a class="navbar-brand" href="inicio.html">ODS 14</a>
+                <a class="navbar-brand" href="index.html">ODS 14</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
                     aria-controls="navbarNav" aria-expanded="false" aria-label="Alternar navegación">
                     <span class="navbar-toggler-icon"></span>
@@ -30,7 +30,7 @@
                 <div class="collapse navbar-collapse" id="navbarNav">
                     <ul class="navbar-nav ms-auto">
                         <li class="nav-item">
-                            <a class="nav-link active" aria-current="page" href="inicio.html">Inicio</a>
+                            <a class="nav-link" href="index.html">Inicio</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link" href="efectos.html">Efectos</a>
@@ -39,7 +39,7 @@
                             <a class="nav-link" href="reciclaje.html">Reciclaje</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="creditos.html">Creditos</a>
+                            <a class="nav-link active" aria-current="page" href="creditos.html">Créditos</a>
                         </li>
                     </ul>
                 </div>
@@ -88,8 +88,11 @@
         <h3 class="text-center mb-3">Creditos</h3>
         <div class="card p-3 shadow-sm text-center">
             <div class="card-body">
-                <p class="mb-1 text-muted">contacto@email.com</p>
-                <p class="mb-0 fw-bold">Newen Naz, Lucio Rodriguez, Ramiro Juarez, Thiago Torres - cuarto año 4°</p>
+                <p id="creditos-email" class="mb-1 text-muted">Cargando contacto...</p>
+                <p id="creditos-integrantes" class="mb-0 fw-bold">Cargando integrantes...</p>
+                <p id="creditos-error" class="mt-2 mb-0 text-danger" role="alert" hidden>
+                    No se pudieron cargar los créditos. Iniciá la aplicación con <code>python app.py</code>.
+                </p>
             </div>
         </div>
     </div>
@@ -97,6 +100,26 @@
     <script type="module" src="https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.1/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-1a/pXj49ZQ1aHEmrJ+gMw1otqoVsYwlEnlD8mIfY2TV03r20Y0CN7uqx1tQogjPL"
         crossorigin="anonymous"></script>
+    <script>
+        fetch("/api/creditos")
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error("No se pudieron obtener los créditos.");
+                }
+                return response.json();
+            })
+            .then((creditos) => {
+                document.getElementById("creditos-email").textContent =
+                    `${creditos.email} · ${creditos.curso}`;
+                document.getElementById("creditos-integrantes").textContent =
+                    creditos.integrantes.join(", ");
+            })
+            .catch(() => {
+                document.getElementById("creditos-email").hidden = true;
+                document.getElementById("creditos-integrantes").hidden = true;
+                document.getElementById("creditos-error").hidden = false;
+            });
+    </script>
 </body>
 
 </html>
