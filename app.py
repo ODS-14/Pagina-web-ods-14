@@ -1,59 +1,46 @@
-import sqlite3
-from pathlib import Path
-
-from flask import Flask, jsonify, send_from_directory
-
-
-BASE_DIR = Path(__file__).resolve().parent
-DATABASE = BASE_DIR / "creditos.db"
-app = Flask(__name__)
-
-
-def get_connection():
-    connection = sqlite3.connect(DATABASE)
-    connection.row_factory = sqlite3.Row
-    return connection
-
-
-def initialize_database():
-    with get_connection() as connection:
-        connection.executescript((BASE_DIR / "database.sql").read_text(encoding="utf-8"))
-
-
-@app.get("/api/creditos")
-def obtener_creditos():
-    with get_connection() as connection:
-        datos = connection.execute(
-            """
-            SELECT c.email, c.curso, i.nombre
-            FROM creditos AS c
-            LEFT JOIN integrantes AS i ON i.credito_id = c.id
-            ORDER BY i.orden
-            """
-        ).fetchall()
-
-    if not datos:
-        return jsonify({"error": "No hay créditos registrados."}), 404
-
-    return jsonify(
-        {
-            "email": datos[0]["email"],
-            "curso": datos[0]["curso"],
-            "integrantes": [fila["nombre"] for fila in datos if fila["nombre"]],
-        }
+# 3. FUNCIÓN PARA GUARDAR ERROR O SUGERENCIA
+def guardar_feedback(tipo, titulo, descripcion, usuario=None):
+    conexion = conectar()
+    cursor = conexion.cursor()
+    cursor.execute(
+        "INSERT INTO feedback (tipo, titulo, descripcion, usuario) VALUES (%s, %s, %s, %s)",
+        (tipo, titulo, descripcion, usuario)
     )
+    conexion.commit()
+    cursor.close()
+    conexion.close()
 
 
-@app.get("/")
-def inicio():
-    return send_from_directory(BASE_DIR, "index.html")
+# 4. FUNCIÓN PARA LISTAR ERRORES Y SUGERENCIAS
+def obtener_feedback():
+    conexion = conectar()
+    cursor = conexion.cursor(dictionary=True)
+    cursor.execute(
+        "SELECT id, tipo, titulo, descripcion, usuario, fecha FROM feedback ORDER BY fecha DESC"
+    )
+    registros = cursor.fetchall()
+    cursor.close()
+    conexion.close()
+    return registros
 
 
-@app.get("/<path:archivo>")
-def archivos_del_sitio(archivo):
-    return send_from_directory(BASE_DIR, archivo)
+# PANTALLA 3: ERRORES Y SUGERENCIAS
+@app.route('/feedback', methods=['GET', 'POST'])
+def feedback():
+    if request.method == 'POST':
+        tipo = request.form['tipo']
+        titulo = request.form['titulo'].strip()
+        descripcion = request.form['descripcion'].strip()
+        usuario = request.form.get('usuario') or None
 
+        if not titulo or not descripcion:
+            return render_template(
+                'feedback.html',
+                error='Completá el título y la descripción.',
+                registros=obtener_feedback()
+            )
 
-if __name__ == "__main__":
-    initialize_database()
-    app.run(debug=True)
+        guardar_feedback(tipo, titulo, descripcion, usuario)
+        return redirect('/feedback')
+
+    return render_template('feedback.html', registros=obtener_feedback())
