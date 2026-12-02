@@ -1,73 +1,115 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash
-import sqlite3
+import os
+import re
+import mysql.connector
+from mysql.connector import IntegrityError
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 # Clave para administrar las sesiones
 app.secret_key = "clave_secreta_ods14_2026"
 
-# Nombre de la base de datos
-DATABASE = "usuarios.db"
+# Configuración de MySQL mediante variables de entorno
+MYSQL_HOST = os.environ.get("MYSQL_HOST", "localhost")
+MYSQL_DATABASE = os.environ.get("MYSQL_DATABASE", "ods14")
+MYSQL_USER = os.environ.get("MYSQL_USER", "root")
+MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "")
 UBICACIONES_REPORTE = ["Playa", "Costa", "Río o arroyo", "Mar abierto", "Otro"]
 RESIDUOS_REPORTE = ["Botellas", "Bolsas", "Redes de pesca", "Envases", "Otro"]
 
 
 # CONEXIÓN CON LA BASE DE DATOS
 def conectar():
-    conexion = sqlite3.connect(DATABASE)
-    conexion.row_factory = sqlite3.Row
-    return conexion
+    if not MYSQL_PASSWORD:
+        raise RuntimeError("Configurá MYSQL_PASSWORD antes de iniciar la aplicación.")
+
+    return mysql.connector.connect(
+        host=MYSQL_HOST,
+        user=MYSQL_USER,
+        password=MYSQL_PASSWORD,
+        database=MYSQL_DATABASE,
+        charset="utf8mb4",
+    )
 
 
 # CREAR TABLA DE USUARIOS
 def crear_tabla():
+    if not MYSQL_PASSWORD:
+        raise RuntimeError("Configurá MYSQL_PASSWORD antes de iniciar la aplicación.")
+    if not re.fullmatch(r"[A-Za-z0-9_]+", MYSQL_DATABASE):
+        raise RuntimeError("MYSQL_DATABASE solo puede contener letras, números y guiones bajos.")
+
+    conexion_sistema = mysql.connector.connect(
+        host=MYSQL_HOST,
+        user=MYSQL_USER,
+        password=MYSQL_PASSWORD,
+        charset="utf8mb4",
+    )
+    try:
+        with conexion_sistema.cursor() as cursor:
+            cursor.execute(
+                f"CREATE DATABASE IF NOT EXISTS `{MYSQL_DATABASE}` "
+                "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            )
+    finally:
+        conexion_sistema.close()
+
     conexion = conectar()
-    conexion.execute("""
+    try:
+        with conexion.cursor() as cursor:
+            cursor.execute("""
         CREATE TABLE IF NOT EXISTS usuarios (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            usuario TEXT UNIQUE NOT NULL,
-            password TEXT NOT NULL
-        )
+            id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+            usuario VARCHAR(255) UNIQUE NOT NULL,
+            password VARCHAR(255) NOT NULL
+        ) ENGINE=InnoDB
     """)
-    conexion.execute("""
+            cursor.execute("""
         CREATE TABLE IF NOT EXISTS reportes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            ubicacion TEXT NOT NULL,
-            residuo TEXT NOT NULL,
-            gravedad INTEGER NOT NULL,
+            id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+            ubicacion VARCHAR(100) NOT NULL,
+            residuo VARCHAR(100) NOT NULL,
+            gravedad TINYINT UNSIGNED NOT NULL,
             descripcion TEXT NOT NULL,
-            fecha DATETIME DEFAULT CURRENT_TIMESTAMP
-        )
+            fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB
     """)
-    conexion.commit()
-    conexion.close()
+        conexion.commit()
+    finally:
+        conexion.close()
 
 
 # FUNCIÓN PARA GUARDAR USUARIOS (INSERT)
 def guardar(usuario, password):
     conexion = conectar()
     password_encriptada = generate_password_hash(password)
+    cursor = conexion.cursor()
     try:
-        conexion.execute(
-            "INSERT INTO usuarios (usuario, password) VALUES (?, ?)",
+        cursor.execute(
+            "INSERT INTO usuarios (usuario, password) VALUES (%s, %s)",
             (usuario, password_encriptada)
         )
         conexion.commit()
         return True
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return False
     finally:
+        cursor.close()
         conexion.close()
 
 
 # FUNCIÓN PARA VALIDAR EL INICIO DE SESIÓN (SELECT)
 def validar(usuario, password):
     conexion = conectar()
-    usuario_encontrado = conexion.execute(
-        "SELECT * FROM usuarios WHERE usuario = ?",
-        (usuario,)
-    ).fetchone()
-    conexion.close()
+    try:
+        with conexion.cursor(dictionary=True) as cursor:
+            cursor.execute(
+                "SELECT * FROM usuarios WHERE usuario = %s",
+                (usuario,)
+            )
+            usuario_encontrado = cursor.fetchone()
+    finally:
+        conexion.close()
 
     if usuario_encontrado:
         if check_password_hash(usuario_encontrado["password"], password):
@@ -178,12 +220,13 @@ def reporte():
         crear_tabla()
         conexion = conectar()
         try:
-            conexion.execute(
-                """INSERT INTO reportes
-                (ubicacion, residuo, gravedad, descripcion)
-                VALUES (?, ?, ?, ?)""",
-                (ubicacion, residuo, int(gravedad), descripcion)
-            )
+            with conexion.cursor() as cursor:
+                cursor.execute(
+                    """INSERT INTO reportes
+                    (ubicacion, residuo, gravedad, descripcion)
+                    VALUES (%s, %s, %s, %s)""",
+                    (ubicacion, residuo, int(gravedad), descripcion)
+                )
             conexion.commit()
         finally:
             conexion.close()
